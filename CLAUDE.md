@@ -23,7 +23,7 @@ Day011の静的Webツールです。OpenStreetMapの21種別のインフラをLe
 `globalThis.OsmInfraLogic`とCommonJSの両方で公開します。ES moduleにはしません。
 
 - 定数: CATEGORIES、OBJECT_TYPES
-- 検索: normalizeBbox、buildOverpassQuery、classify、elementLatLon
+- 検索: normalizeBbox、longitudeNear、buildOverpassQuery、classify、elementLatLon
 - 場所: parseCoordinates、buildNominatimUrl、zoomCategory
 - 応答: interpretOverpassResponse
 - 表示モデル: osmRef、formatDate、buildPopupModel、buildSummary
@@ -34,6 +34,8 @@ Day011の静的Webツールです。OpenStreetMapの21種別のインフラをLe
 OBJECT_TYPESを正として、index.htmlのチェックボックスとREADMEの表を同期します。カテゴリー・順序・ラベル・OSMタグの食い違いはテストで検出します。
 現在の契約は6カテゴリー・21種別・25タグです。依頼のない種別追加やタグ変更は行いません。
 検索後にチェックが変わっても、分類はlastSearchのselectedIdsを使います。座標なしの要素は集計・描画・出力から除外します。
+
+経度は切り詰めず折り返し、Overpassの西端>東端で180度経線をまたぐ範囲を表します。360度以上は全経度を一度検索します。マーカーは表示中心に最も近い世界へ1個ずつ置き、moveendで位置を更新します。lastSearchの取得座標は変更せず、ポップアップ・集計・出力に使います。緯度のみ±90に制限し、南端>北端は拒否します。
 
 ## 開発コマンド
 

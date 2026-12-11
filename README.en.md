@@ -51,6 +51,8 @@ The screenshots below are taken from the running tool (Japanese UI).
 - **Multiple kinds at once**: pick only what you need
 - **Live data**: fetched from the Overpass API, so you always see the current OSM data
 
+Searches preserve the visible longitude span when the map crosses the antimeridian or is panned into a repeated world. A view at least 360 degrees wide searches all longitudes once. Each object has one marker in the world nearest the map center and is counted once in the summary. Popup coordinates and GeoJSON/KML exports keep the original coordinates returned by the API.
+
 ### 📊 Analysis and export
 
 - **Result summary**: counts per category and per kind
