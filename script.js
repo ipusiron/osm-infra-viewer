@@ -45,6 +45,7 @@ let lastSearch = null;
 let lastStatus = null;
 let exportCount = null;
 let markerEntries = [];
+map.on('moveend', repositionMarkers);
 
 // 差し込み値が {key, params} のときは、描画の直前に訳す。訳した文字列を保存しない。
 function resolveValues(values) {
@@ -264,8 +265,9 @@ function addMarkersToMap(elements, selectedIds) {
             html: emoji, className: 'infra-marker infra-marker--' + info.category,
             iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -15]
         });
-        const entry = { labelKey: info.labelKey, name: element?.tags?.name || '' };
-        const marker = L.marker([point.lat, point.lon], { icon, title: markerTitle(entry), keyboard: true });
+        const entry = { labelKey: info.labelKey, name: element?.tags?.name || '', longitude: point.lon };
+        const marker = L.marker([point.lat, logic.longitudeNear(point.lon, map.getCenter().lng)],
+            { icon, title: markerTitle(entry), keyboard: true });
         marker.bindPopup(() => createPopup(element, selectedIds), { maxWidth: 300 });
         entry.marker = marker;
         markerEntries.push(entry);
@@ -273,6 +275,21 @@ function addMarkersToMap(elements, selectedIds) {
     }
     markersGroup.addLayers(markers);
     return markers.length;
+}
+
+// Tile worlds repeat. Keep one marker per object in the world nearest the current view.
+// Original coordinates stay in lastSearch for popups, links, summaries and exports.
+function repositionMarkers() {
+    const reference = map.getCenter().lng;
+    const moved = markerEntries.map(entry => ({ entry, longitude: logic.longitudeNear(entry.longitude, reference) }))
+        .filter(({ entry, longitude }) => entry.marker.getLatLng().lng !== longitude);
+    const markers = moved.map(({ entry }) => entry.marker);
+    if (!markers.length) return;
+    markersGroup.removeLayers(markers);
+    for (const { entry, longitude } of moved) {
+        entry.marker.setLatLng([entry.marker.getLatLng().lat, longitude]);
+    }
+    markersGroup.addLayers(markers);
 }
 
 // インフラ検索（制限撤廃版）

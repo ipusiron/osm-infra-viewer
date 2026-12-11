@@ -47,6 +47,49 @@ test('A-3: クエリの厳密一致・固定順・許可リスト・relation対�
         .includes('nwr["amenity"="atm"](-90,-180,90,180);'));
 });
 
+test('経度の折り返しでも表示幅を保ち、180度経線を越えて検索する', () => {
+    for (const [west, east, expectedWest, expectedEast] of [
+        [175, 185, 175, -175], [-185, -175, 175, -175], [175, -175, 175, -175],
+        [499, 500, 139, 140], [-581, -580, 139, 140], [180, 190, 180, -170],
+        [170, 180, 170, 180], [-180, -170, -180, -170], [139.69, 139.71, 139.69, 139.71]
+    ]) {
+        const bounds = { south: -20, west, north: -15, east };
+        assert.deepEqual(L.normalizeBbox(bounds), { south: -20, west: expectedWest, north: -15, east: expectedEast });
+        assert.ok(L.buildOverpassQuery(['atm'], bounds).includes(`(-20,${expectedWest},-15,${expectedEast})`));
+    }
+});
+
+test('360度以上の表示は全経度を一度だけ検索する', () => {
+    for (const [west, east] of [[0, 360], [175, 535], [-540, 540], [-180, 180], [180, -180]]) {
+        const bounds = { south: -20, west, north: -15, east };
+        assert.deepEqual(L.normalizeBbox(bounds), { south: -20, west: -180, north: -15, east: 180 });
+        const query = L.buildOverpassQuery(['atm'], bounds);
+        assert.equal((query.match(/nwr\[/g) || []).length, 1);
+        assert.ok(query.includes('(-20,-180,-15,180)'));
+    }
+});
+
+test('南北の順序が逆の範囲は拒否する', () => {
+    assert.throws(() => L.normalizeBbox({ south: 20, west: 175, north: -15, east: 185 }), RangeError);
+});
+
+test('マーカーを表示中の世界へ移し、元の経度は保持する', () => {
+    for (const [longitude, center, expected] of [[-179, 180, 181], [179, -180, -181],
+        [139.5, 499.5, 499.5], [139.5, -580.5, -580.5], [139.5, 139.5, 139.5],
+        [-180, 180, 180], [180, -180, -180]]) {
+        assert.equal(L.longitudeNear(longitude, center), expected);
+    }
+    for (const value of [NaN, Infinity, '180', undefined]) {
+        assert.throws(() => L.longitudeNear(value, 0), RangeError);
+        assert.throws(() => L.longitudeNear(0, value), RangeError);
+    }
+    const element = { type: 'node', id: 1, lat: -17, lon: -179, tags: { amenity: 'atm' } };
+    L.longitudeNear(element.lon, 180);
+    assert.equal(element.lon, -179);
+    assert.deepEqual(L.toGeoJSON([element], ['atm'], '2026-12-11T00:00:00Z', jaLabels).features[0].geometry.coordinates,
+        [-179, -17]);
+});
+
 test('A-4: 選択を優先して分類し、同率は定義順', () => {
     const cafe = { amenity: 'restaurant', internet_access: 'wlan' };
     for (const [ids, expected] of [

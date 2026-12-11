@@ -34,10 +34,23 @@ const OsmInfraLogic = (() => {
         for (const key of ['south', 'west', 'north', 'east']) {
             const value = bbox?.[key];
             if (typeof value !== 'number' || !Number.isFinite(value)) throw new RangeError('Invalid bounds');
-            const limit = key === 'south' || key === 'north' ? 90 : 180;
-            result[key] = Math.max(-limit, Math.min(limit, value));
+            result[key] = key === 'south' || key === 'north' ? Math.max(-90, Math.min(90, value)) : value;
         }
+        if (result.south > result.north) throw new RangeError('Invalid latitude order');
+        // A viewport at least one world wide covers every longitude once.
+        if (Math.abs(result.east - result.west) >= 360) return { ...result, west: -180, east: 180 };
+        // Overpass accepts west > east for an antimeridian crossing. Never clamp longitude.
+        const wrap = value => value >= -180 && value <= 180 ? value : ((value + 180) % 360 + 360) % 360 - 180;
+        result.west = wrap(result.west);
+        result.east = wrap(result.east);
         return result;
+    }
+
+    function longitudeNear(longitude, reference) {
+        if (![longitude, reference].every(value => typeof value === 'number' && Number.isFinite(value))) {
+            throw new RangeError('Invalid longitude');
+        }
+        return longitude + 360 * Math.round((reference - longitude) / 360);
     }
 
     function buildOverpassQuery(selectedIds, bbox) {
@@ -234,7 +247,7 @@ const OsmInfraLogic = (() => {
         return `osm-infrastructure-${date.toISOString().slice(0, 19).replace(/[:.]/g, '-')}.${ext}`;
     }
 
-    return { CATEGORIES, OBJECT_TYPES, normalizeBbox, buildOverpassQuery, classify, elementLatLon, parseCoordinates,
+    return { CATEGORIES, OBJECT_TYPES, normalizeBbox, longitudeNear, buildOverpassQuery, classify, elementLatLon, parseCoordinates,
         buildNominatimUrl, zoomCategory, interpretOverpassResponse, osmRef, formatDate, buildPopupModel, buildSummary,
         toGeoJSON, escapeXml, toKML, exportFileName };
 })();
